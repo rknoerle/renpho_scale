@@ -25,5 +25,3 @@ jobs:
         uses: "actions/checkout@main"
       - name: Hassfest validation
         uses: "home-assistant/actions/hassfest@master"
-        with:
-          integration_path: "custom_components"

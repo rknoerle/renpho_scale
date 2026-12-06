@@ -9,7 +9,11 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 ### Fixed
 
 - CI: the hassfest job now checks out the repository before running
-  ("No integrations found" error).
+  ("No integrations found" error), without the unsupported
+  `integration_path` input.
+- CI: manifest keys sorted (domain, name, then alphabetical) and the
+  invalid `brand/icon@2x.png` (identical to `icon.png`, wrong size)
+  removed to satisfy hassfest.
 
 ## [0.4.2] - 2026-12-06
 

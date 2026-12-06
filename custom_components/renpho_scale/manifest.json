@@ -1,7 +1,7 @@
 {
   "domain": "renpho_scale",
-  "categories": ["health_wellbeing"],
   "name": "Renpho Smart Scale",
+  "categories": ["health_wellbeing"],
   "codeowners": ["@rknoerle"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
