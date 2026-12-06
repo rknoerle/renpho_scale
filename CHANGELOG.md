@@ -6,6 +6,14 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-06
+
+### Fixed
+
+- Warnung "Detected blocking call to import_module inside the event loop" auf
+  Python 3.14 / HA 2026.x behoben: Die Plattform-Module werden nun vorab im
+  Executor importiert, bevor `async_forward_entry_setups` aufgerufen wird.
+
 ## [0.1.2] - 2026-12-06
 
 ### Fixed

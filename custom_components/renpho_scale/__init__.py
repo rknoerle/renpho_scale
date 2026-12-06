@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import importlib
+
 from dataclasses import dataclass, field
 import logging
 
@@ -55,6 +58,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     runtime = RuntimeData(address=entry.unique_id or "")
     runtime.users = entry.options.get(CONF_USERS, entry.data.get(CONF_USERS, []))
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+    # Pre-import platform modules in the executor to avoid blocking I/O
+    # (import_module) inside the event loop on Python 3.14 / HA 2026.x.
+    await asyncio.gather(
+        *(
+            hass.async_add_executor_job(
+                importlib.import_module,
+                f"custom_components.{DOMAIN}.{platform}",
+            )
+            for platform in PLATFORMS
+        )
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     debug = entry.options.get("debug_logging", entry.data.get("debug_logging", False))
