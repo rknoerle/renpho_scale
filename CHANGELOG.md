@@ -6,6 +6,35 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+### Changed
+
+- **GATT-Kommunikation auf die Community-Bibliothek `renpho-escs20m`
+  umgestellt** (dieselbe Bibliothek wie in der renpho_fitness_scale_ble
+  Integration). Sie implementiert das 0x55aa-Protokoll (Vendor-Service
+  0x1A10, Notify 0x2A10) vollständig: Handshake, Echtzeit- und Final-Frames,
+  Batterie- und Einheitenabfrage, Verbindungswiederholungen.
+- Die R-A031 wurde als 0x55aa-Basic-Variante identifiziert (Modell-ID
+  0x0033 im Standby-Beacon, analog R-A012/R-A016): Die Waage liefert
+  Gewicht **und Bioimpedanz (Widerstand in Ohm)** im Final-Frame, ganz ohne
+  Profil-Schreibbefehl.
+
+### Added
+
+- **Impedanz-Sensor mit echten Messwerten**: Der Widerstand der
+  Körperanalyse (Fuss-Elektroden, barfuss messen!) wird ausgelesen und
+  in den Sensoren angezeigt. Für echte Werte nach dem Einpendeln auf der
+  Waage **stehen bleiben**, bis die Analyse durchgelaufen ist.
+- GitHub-Action-Workflow für die HACS- und Hassfest-Validierung
+  (.github/workflows/validate.yml) - Voraussetzung für die Aufnahme in
+  den Home Assistant Marketplace (HACS-Standardkatalog).
+
+### Removed
+
+- Eigener experimenteller Frame-Parser (0x55AA) - die Bibliothek übernimmt
+  Dekodierung und Finalisierung zuverlässig.
+
 ## [0.2.3] - 2026-12-06
 
 ### Fixed
