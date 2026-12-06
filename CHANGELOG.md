@@ -6,6 +6,22 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
+### Fixed
+
+- GATT-Verbindung wird jetzt bis zu 6x im Abstand von je 5 Sekunden
+  wiederholt (Gerät wird bei jedem Versuch neu aus dem Bluetooth-Verlauf
+  geladen), da Renpho-Waagen erst einige Sekunden nach dem Aufwachen als
+  verbindbar beworben werden.
+
+### Note
+
+- Home Assistant (ab Core 2026.3) erwartet das Brand-Icon unter
+  `custom_components/renpho_scale/brand/icon.png` (256x256) und
+  `brand/icon@2x.png` (512x512), nicht als `icon.png` auf der
+  Verzeichnisobersten Ebene.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

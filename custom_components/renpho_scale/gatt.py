@@ -8,34 +8,32 @@ Whenever the scale wakes up (detected via its standby beacon in the BLE
 advertisements) this module opens a short-lived connection, subscribes to
 all notify characteristics and processes the incoming frames.
 
-The exact frame layout differs between firmware variants.  Known OKOK /
-Chipsea frame classes observed in the wild:
+Renpho scales often only advertise as *connectable* a few seconds after
+waking up, therefore the connection is retried several times.
+
+Known OKOK / Chipsea frame classes observed in the wild:
 
 * 0xCA-framed packets (newer Chipsea-BLE firmware)
 * marker 0x10: live (unsettled) weight frame
-* marker 0x11: final / stabilized measurement frame (weight or full body
-  composition, big endian values in newer 8-electrode scales)
-
-This module therefore logs every raw frame when debug logging is enabled so
-the layout can be calibrated for a concrete device.
+* marker 0x11: final / stabilized measurement frame
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import struct
 
 from homeassistant.components.bluetooth import async_ble_device_from_address
 
 _LOGGER = logging.getLogger(__name__)
 
-CHIPSEA_SERVICE_UUID = "0000fff0-0000-1000-8000-00805f9b34fb"
-
 # How long to stay connected and listen after the scale woke up.
 LISTEN_SECONDS = 60
-# Cooldown between two GATT connection attempts.
+# Cooldown between two GATT session attempts.
 COOLDOWN_SECONDS = 60
+# Connection retries (the scale needs a moment to advertise connectable).
+CONNECT_RETRIES = 6
+CONNECT_RETRY_DELAY = 5.0
 
 
 def _extract_weight(frame: list[int]) -> float | None:
@@ -44,30 +42,30 @@ def _extract_weight(frame: list[int]) -> float | None:
     Tries the known candidate positions/formats and returns the first
     plausible human weight.  Returns None when no candidate is plausible.
     """
-    candidates: list[tuple[str, float]] = []
+    candidates: list[float] = []
 
-    # classic OKOK: 16-bit little endian at offsets (7, 8) / (9, 10), /100
+    # classic OKOK: 16-bit little endian, /100
     for off in (7, 8, 9, 10):
         if off + 1 < len(frame):
             raw = frame[off] | (frame[off + 1] << 8)
             if raw:
-                candidates.append((f"le16@{off}/100", raw / 100.0))
+                candidates.append(raw / 100.0)
     # newer 8-electrode scales: big endian, 4 bytes at offset 1, /100
     if len(frame) >= 5:
         raw = (frame[1] << 24) | (frame[2] << 16) | (frame[3] << 8) | frame[4]
         if raw:
-            candidates.append(("be32@1/100", raw / 100.0))
-    # some variants: 16-bit at offsets (1, 2) or (2, 3), /10 or /100
+            candidates.append(raw / 100.0)
+    # some variants: 16-bit at offsets 1-3, /10 or /100
     for off in (1, 2, 3):
         if off + 1 < len(frame):
             raw = frame[off] | (frame[off + 1] << 8)
             if raw:
-                candidates.append((f"le16@{off}/10", raw / 10.0))
+                candidates.append(raw / 10.0)
             raw_be = (frame[off] << 8) | frame[off + 1]
             if raw_be:
-                candidates.append((f"be16@{off}/100", raw_be / 100.0))
+                candidates.append(raw_be / 100.0)
 
-    for label, weight in candidates:
+    for weight in candidates:
         if 10.0 <= weight <= 300.0:
             return weight
     return None
@@ -85,17 +83,17 @@ def parse_frame(frame: list[int]) -> dict | None:
 
     if marker == 0xCA:
         # Chipsea-BLE framed packet: class byte follows the 0xCA marker.
-        # Layout varies; log-only for now (handled by caller logging).
+        # Layout varies; raw frame is logged by the notification handler.
         return None
 
     if marker in (0x10, 0x11):
         weight = _extract_weight(frame)
         if weight is None:
             return None
-        # impedance: some firmwares carry a resistance byte at offset 7-9
+        # impedance: some firmwares carry a resistance byte mid-frame
         impedance = None
         for off in (7, 8, 9, 10, 11):
-            if off < len(frame) and 0 < frame[off] <= 1000 and frame[off] not in (0x0A,):
+            if off < len(frame) and 0 < frame[off] <= 1000 and frame[off] != 0x0A:
                 impedance = frame[off]
                 break
         return {
@@ -113,16 +111,6 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
     address = runtime.address
     runtime.gatt_busy = True
     try:
-        device = async_ble_device_from_address(hass, address, True)
-        if device is None:
-            _LOGGER.warning(
-                "[renpho_scale] No connectable BLE device known for %s - "
-                "cannot start GATT session. Is the scale in range?",
-                address,
-            )
-            return
-
-        _LOGGER.info("[renpho_scale] GATT: connecting to %s", address)
         try:
             # local import: bleak ships with Home Assistant
             from bleak import BleakClient
@@ -150,39 +138,55 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
                     parsed["weight_kg"], parsed.get("impedance")
                 )
 
-        try:
-            async with BleakClient(device, timeout=20.0) as client:
-                _LOGGER.info("[renpho_scale] GATT: connected to %s", address)
-                notified = 0
-                for service in client.services:
-                    if debug:
-                        _LOGGER.info(
-                            "[renpho_scale] GATT service %s",
-                            service.uuid,
-                        )
-                    for char in service.characteristics:
-                        props = char.properties
-                        if "notify" in props or "indicate" in props:
-                            await client.start_notify(char, _on_notification)
-                            notified += 1
-                            if debug:
-                                _LOGGER.info(
-                                    "[renpho_scale] GATT subscribed to %s (%s)",
-                                    char.uuid, props,
-                                )
-                if notified == 0:
-                    _LOGGER.warning(
-                        "[renpho_scale] GATT: no notify characteristics found on %s",
-                        address,
-                    )
-                await asyncio.sleep(LISTEN_SECONDS)
-                _LOGGER.info("[renpho_scale] GATT: closing connection to %s", address)
-        except TimeoutError:
-            _LOGGER.warning(
-                "[renpho_scale] GATT: connection to %s timed out", address
+        for attempt in range(1, CONNECT_RETRIES + 1):
+            device = async_ble_device_from_address(hass, address, True)
+            _LOGGER.info(
+                "[renpho_scale] GATT: connecting to %s (attempt %s/%s)",
+                address, attempt, CONNECT_RETRIES,
             )
-        except Exception as err:  # noqa: BLE001 - log any BT stack error
-            _LOGGER.warning("[renpho_scale] GATT session error: %s", err)
+            try:
+                if device is None:
+                    raise ValueError("no connectable device in bluetooth history yet")
+                async with BleakClient(device, timeout=15.0) as client:
+                    _LOGGER.info("[renpho_scale] GATT: connected to %s", address)
+                    notified = 0
+                    for service in client.services:
+                        if debug:
+                            _LOGGER.info(
+                                "[renpho_scale] GATT service %s", service.uuid
+                            )
+                        for char in service.characteristics:
+                            props = char.properties
+                            if "notify" in props or "indicate" in props:
+                                await client.start_notify(char, _on_notification)
+                                notified += 1
+                                if debug:
+                                    _LOGGER.info(
+                                        "[renpho_scale] GATT subscribed to %s (%s)",
+                                        char.uuid, props,
+                                    )
+                    if notified == 0:
+                        _LOGGER.warning(
+                            "[renpho_scale] GATT: no notify characteristics found on %s",
+                            address,
+                        )
+                    await asyncio.sleep(LISTEN_SECONDS)
+                    _LOGGER.info(
+                        "[renpho_scale] GATT: closing connection to %s", address
+                    )
+                return
+            except Exception as err:  # noqa: BLE001 - log any BT stack error
+                _LOGGER.info(
+                    "[renpho_scale] GATT: attempt %s/%s failed: %s",
+                    attempt, CONNECT_RETRIES, err,
+                )
+                if attempt < CONNECT_RETRIES:
+                    await asyncio.sleep(CONNECT_RETRY_DELAY)
+
+        _LOGGER.warning(
+            "[renpho_scale] GATT: could not connect to %s after %s attempts",
+            address, CONNECT_RETRIES,
+        )
     finally:
         runtime.gatt_busy = False
         runtime.last_gatt = asyncio.get_running_loop().time()
