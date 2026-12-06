@@ -1,9 +1,13 @@
 """Body-metric estimation from weight, impedance and user profile.
 
-These are the standard BIA estimation formulas also used by openScale
-(Deurenberg body fat, Mifflin-St Jeor BMR, etc.).  The values the Renpho
-app shows may differ slightly because Renpho uses its own, unpublished
-algorithm - these are good approximations, not identical values.
+When a bioimpedance (resistance) reading is available, body fat is
+computed with the `renpho-escs20m` library's `calculate_body_fat` (an
+approximation of Renpho's own on-device algorithm) and the remaining
+metrics are derived with the library's `BodyMetrics` class, which uses
+the same linear regressions as the Renpho app.
+
+Without impedance the values fall back to the classic BIA estimates
+(Deurenberg body fat, Mifflin-St Jeor BMR).
 """
 
 from __future__ import annotations
@@ -34,11 +38,8 @@ class BodyMetrics:
     protein_pct: float | None = None
 
 
-def compute_metrics(
-    weight_kg: float,
-    profile: UserProfile,
-    impedance: int | None = None,
-) -> BodyMetrics:
+def _deurenberg_metrics(weight_kg: float, profile: UserProfile) -> BodyMetrics:
+    """Classic BMI-based estimates (no impedance available)."""
     height_m = profile.height_cm / 100.0
     bmi = weight_kg / (height_m * height_m)
 
@@ -90,3 +91,69 @@ def compute_metrics(
         bmr_kcal=round(bmr),
         protein_pct=round(protein, 1),
     )
+
+
+def _visceral_fat_estimate(bmi: float, profile: UserProfile) -> int:
+    """Visceral fat estimate (the library does not derive one)."""
+    if profile.sex == "male":
+        vf = 1.0 + (bmi - 18.5) * 0.55 + profile.age * 0.03
+    else:
+        vf = 1.0 + (bmi - 18.5) * 0.55 + profile.age * 0.02
+    return int(max(1.0, min(30.0, round(vf))))
+
+
+def compute_metrics(
+    weight_kg: float,
+    profile: UserProfile,
+    impedance: int | None = None,
+) -> BodyMetrics:
+    """Compute body composition metrics for one measurement.
+
+    With an impedance reading the renpho-escs20m formulas are used
+    (matching the Renpho app closely); otherwise Deurenberg/Mifflin-St
+    Jeor estimates.
+    """
+    if impedance:
+        try:
+            from renpho_escs20m import BodyMetrics as LibMetrics, Sex, calculate_body_fat
+        except ImportError:
+            return _deurenberg_metrics(weight_kg, profile)
+
+        sex = Sex.Female if profile.sex == "female" else Sex.Male
+        height_m = int(profile.height_cm) / 100.0
+        try:
+            body_fat = calculate_body_fat(
+                weight_kg,
+                height_m,
+                profile.age,
+                sex,
+                int(impedance),
+                algorithm=0x03,
+                athlete=bool(profile.athlete),
+            )
+            metrics = LibMetrics(
+                weight_kg=weight_kg,
+                height_m=height_m,
+                age=profile.age,
+                sex=sex,
+                body_fat_percentage=body_fat,
+            )
+            return BodyMetrics(
+                bmi=metrics.body_mass_index,
+                body_fat_pct=metrics.body_fat_percentage,
+                fat_mass_kg=round(
+                    weight_kg * (100.0 - body_fat) / 100.0, 1
+                ),
+                lean_mass_kg=metrics.fat_free_mass,
+                body_water_pct=metrics.body_water_percentage,
+                muscle_mass_kg=metrics.muscle_mass,
+                bone_mass_kg=metrics.bone_mass,
+                visceral_fat_level=_visceral_fat_estimate(
+                    metrics.body_mass_index, profile
+                ),
+                bmr_kcal=metrics.basal_metabolic_rate,
+                protein_pct=metrics.protein_percentage,
+            )
+        except Exception:  # noqa: BLE001 - fall back to estimates
+            pass
+    return _deurenberg_metrics(weight_kg, profile)

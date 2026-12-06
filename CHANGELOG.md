@@ -6,6 +6,20 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+### Changed
+
+- Body composition values are now computed with the `renpho-escs20m`
+  library's impedance-based formulas when a bioimpedance reading is
+  available: body fat via `calculate_body_fat` (approximating Renpho's
+  own on-device algorithm using the measured resistance) and the
+  remaining metrics via the library's `BodyMetrics` class, which uses
+  the same linear regressions as the Renpho app. The previous
+  Deurenberg/Mifflin-St Jeor estimates remain as fallback when no
+  impedance is present. Values should now match the Renpho app much
+  more closely.
+
 ## [0.3.3] - 2026-12-06
 
 ### Added
