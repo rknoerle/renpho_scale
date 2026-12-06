@@ -145,8 +145,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         now = asyncio.get_running_loop().time()
         if not runtime.gatt_busy and now - runtime.last_gatt > gatt.COOLDOWN_SECONDS:
             runtime.last_gatt = now
+            # wrapper: gatt.py calls the callback with (weight, impedance)
+            def _process_measurement(weight_kg: float, impedance=None) -> None:
+                process_measurement(hass, entry, runtime, weight_kg, impedance)
+
             hass.async_create_task(
-                gatt.gatt_session(hass, runtime, entry, debug, process_measurement)
+                gatt.gatt_session(hass, runtime, entry, debug, _process_measurement)
             )
 
         # also try the passive CSB broadcast (some scales do send it)

@@ -6,6 +6,16 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-06
+
+### Fixed
+
+- TypeError "process_measurement() missing 2 required positional arguments"
+  im GATT-Pfad: Der Mess-Callback wird jetzt korrekt mit (weight, impedance)
+  aufgerufen und intern um hass/entry/runtime ergänzt. Dadurch wurden
+  finalisierte Messungen zuvor nicht in die Sensoren geschrieben und die
+  BLE-Verbindung brach mit einem Fehler ab.
+
 ## [0.2.2] - 2026-12-06
 
 ### Added
