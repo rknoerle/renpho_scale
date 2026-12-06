@@ -35,4 +35,7 @@ SEX_FEMALE = "female"
 
 ATTR_UNASSIGNED = "unassigned"
 
+# Dispatcher signal fired after every processed measurement
+SIGNAL_MEASUREMENT = f"{DOMAIN}_measurement"
+
 DEFAULT_TOLERANCE_KG = 5.0

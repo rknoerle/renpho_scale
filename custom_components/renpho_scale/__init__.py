@@ -21,14 +21,13 @@ from .const import (
     CONF_USERS,
     CSB_SERVICE_DATA_UUID,
     DOMAIN,
+    SIGNAL_MEASUREMENT,
 )
 from .decoder import decode_csb, looks_like_chipsea_csb
 from .body_metrics import UserProfile, compute_metrics
 from . import user_matching
 
 _LOGGER = logging.getLogger(__name__)
-
-SIGNAL_MEASUREMENT = f"{DOMAIN}_measurement"
 
 PLATFORMS: list[str] = ["sensor"]
 

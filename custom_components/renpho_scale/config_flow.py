@@ -51,7 +51,7 @@ def _user_schema(defaults: dict | None = None, index: int = 1) -> dict:
 def _user_fields(prefix: str, d: dict, index: int) -> dict:
     """Fields for one user, keyed with a flat prefix."""
     return {
-        vol.Required(f"{prefix}_name", default=d.get(CONF_USER_NAME, f"Person {index}")): str,
+        vol.Optional(f"{prefix}_name", default=d.get(CONF_USER_NAME, "")): str,
         vol.Required(f"{prefix}_min_weight", default=d.get(CONF_USER_MIN_WEIGHT, 40)): float,
         vol.Required(f"{prefix}_max_weight", default=d.get(CONF_USER_MAX_WEIGHT, 120)): float,
         vol.Required(f"{prefix}_height", default=d.get(CONF_USER_HEIGHT, 170)): float,

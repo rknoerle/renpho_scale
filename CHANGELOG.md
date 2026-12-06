@@ -6,6 +6,25 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-06
+
+### Fixed
+
+- `ImportError: cannot import name 'SIGNAL_MEASUREMENT' from '.const'` beim Setup:
+  `SIGNAL_MEASUREMENT` ist jetzt zentral in `const.py` definiert.
+
+### Changed
+
+- Benutzerslots (Person 2-4) sind jetzt optional: Standardmässig sind
+  alle Slots leer; eine Person wird nur angelegt, wenn ihr Name eingegeben
+  wird. Vorher wurden alle 4 Slots mit Standarddaten ("Person N") angelegt.
+
+### Note
+
+- HACS zeigt diese Versionshinweise automatisch aus dem CHANGELOG.md an,
+  sofern die Versionsnummer im CHANGELOG mit der im manifest.json
+  übereinstimmt.
+
 ## [0.1.3] - 2026-12-06
 
 ### Fixed
