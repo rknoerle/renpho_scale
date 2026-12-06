@@ -141,9 +141,7 @@ def compute_metrics(
             return BodyMetrics(
                 bmi=metrics.body_mass_index,
                 body_fat_pct=metrics.body_fat_percentage,
-                fat_mass_kg=round(
-                    weight_kg * (100.0 - body_fat) / 100.0, 1
-                ),
+                fat_mass_kg=round(weight_kg * body_fat / 100.0, 1),
                 lean_mass_kg=metrics.fat_free_mass,
                 body_water_pct=metrics.body_water_percentage,
                 muscle_mass_kg=metrics.muscle_mass,

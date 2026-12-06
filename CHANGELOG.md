@@ -6,6 +6,14 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-06
+
+### Fixed
+
+- Fat mass was computed inverted (`weight × (100 - body fat%)`, i.e.
+  the fat-free mass) instead of `weight × body fat%` in the
+  impedance-based metrics path.
+
 ## [0.4.1] - 2026-12-06
 
 ### Fixed
