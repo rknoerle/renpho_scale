@@ -31,7 +31,7 @@ _METRIC_FIELDS = {
     "bone_mass": ("bone_mass_kg", "Knochenmasse", UnitOfMass.KILOGRAMS, None),
     "protein": ("protein_pct", "Protein", PERCENTAGE, None),
     "visceral_fat": ("visceral_fat_level", "Viszerales Fett", None, None),
-    "bmr": ("bmr_kcal", "Grundumsatz (BMR)", "kcal", SensorDeviceClass.ENERGY),
+    "bmr": ("bmr_kcal", "Grundumsatz (BMR)", "kcal", None),
     "impedance": ("impedance", "Impedanz", "Ω", None),
 }
 

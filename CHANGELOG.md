@@ -6,6 +6,14 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-06
+
+### Fixed
+
+- Warnung "state class 'measurement' is impossible considering device class 'energy'"
+  beim BMR-Sensor: Die unpassende `device_class: energy` wurde entfernt
+  (BMR in kcal ist ein Punktewert, keine Energie-Messung).
+
 ## [0.1.4] - 2026-12-06
 
 ### Fixed
