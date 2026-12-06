@@ -1,0 +1,90 @@
+{
+  "title": "Renpho Smart Scale",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Renpho Waage auswählen",
+        "description": "Wähle deine Renpho-Waage aus. Wenn sie nicht angezeigt wird, tritt kurz auf die Waage, damit sie sendet, und öffne den Dialog erneut. Alternativ erscheinen auch alle BLE-Geräte zur Auswahl (Adresse der Waage dann manuell wählen)."
+      },
+      "users": {
+        "title": "Benutzer einrichten",
+        "description": "Lege bis zu 4 Personen an. Min-/Max-Gewicht definieren den Bereich, innerhalb dessen eine Messung der Person zugeordnet wird. Überlappende Bereiche sind erlaubt; die Zuordnung erfolgt dann am nächsten letzten Gewicht.",
+        "data": {
+          "user1_name": "Name Person 1",
+          "user1_min_weight": "Min. Gewicht (kg)",
+          "user1_max_weight": "Max. Gewicht (kg)",
+          "user1_height": "Grösse (cm)",
+          "user1_age": "Alter",
+          "user1_sex": "Geschlecht",
+          "user1_athlete": "Sportler-Modus",
+          "user2_name": "Name Person 2 (leer = nicht verwendet)",
+          "user2_min_weight": "Min. Gewicht (kg)",
+          "user2_max_weight": "Max. Gewicht (kg)",
+          "user2_height": "Grösse (cm)",
+          "user2_age": "Alter",
+          "user2_sex": "Geschlecht",
+          "user2_athlete": "Sportler-Modus",
+          "user3_name": "Name Person 3 (leer = nicht verwendet)",
+          "user3_min_weight": "Min. Gewicht (kg)",
+          "user3_max_weight": "Max. Gewicht (kg)",
+          "user3_height": "Grösse (cm)",
+          "user3_age": "Alter",
+          "user3_sex": "Geschlecht",
+          "user3_athlete": "Sportler-Modus",
+          "user4_name": "Name Person 4 (leer = nicht verwendet)",
+          "user4_min_weight": "Min. Gewicht (kg)",
+          "user4_max_weight": "Max. Gewicht (kg)",
+          "user4_height": "Grösse (cm)",
+          "user4_age": "Alter",
+          "user4_sex": "Geschlecht",
+          "user4_athlete": "Sportler-Modus"
+        }
+      }
+    },
+    "error": {
+      "no_users": "Mindestens eine Person muss angelegt werden.",
+      "invalid_range": "Das Max.-Gewicht muss grösser als das Min.-Gewicht sein."
+    },
+    "abort": {
+      "no_devices_found": "Keine Bluetooth-Geräte gefunden. Stelle sicher, dass Bluetooth aktiv ist (oder ein Bluetooth-Proxy im Bereich der Waage), und tritt kurz auf die Waage."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Renpho Waage Einstellungen",
+        "data": {
+          "user1_name": "Name Person 1",
+          "user1_min_weight": "Min. Gewicht (kg)",
+          "user1_max_weight": "Max. Gewicht (kg)",
+          "user1_height": "Grösse (cm)",
+          "user1_age": "Alter",
+          "user1_sex": "Geschlecht",
+          "user1_athlete": "Sportler-Modus",
+          "user2_name": "Name Person 2 (leer = nicht verwendet)",
+          "user2_min_weight": "Min. Gewicht (kg)",
+          "user2_max_weight": "Max. Gewicht (kg)",
+          "user2_height": "Grösse (cm)",
+          "user2_age": "Alter",
+          "user2_sex": "Geschlecht",
+          "user2_athlete": "Sportler-Modus",
+          "user3_name": "Name Person 3 (leer = nicht verwendet)",
+          "user3_min_weight": "Min. Gewicht (kg)",
+          "user3_max_weight": "Max. Gewicht (kg)",
+          "user3_height": "Grösse (cm)",
+          "user3_age": "Alter",
+          "user3_sex": "Geschlecht",
+          "user3_athlete": "Sportler-Modus",
+          "user4_name": "Name Person 4 (leer = nicht verwendet)",
+          "user4_min_weight": "Min. Gewicht (kg)",
+          "user4_max_weight": "Max. Gewicht (kg)",
+          "user4_height": "Grösse (cm)",
+          "user4_age": "Alter",
+          "user4_sex": "Geschlecht",
+          "user4_athlete": "Sportler-Modus",
+          "debug_logging": "Debug-Protokollierung (Rohdaten der BLE-Pakete)"
+        }
+      }
+    }
+  }
+}

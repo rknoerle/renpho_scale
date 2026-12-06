@@ -1,0 +1,13 @@
+{
+  "domain": "renpho_scale",
+  "name": "Renpho Smart Scale",
+  "codeowners": ["@rknoerle"],
+  "config_flow": true,
+  "dependencies": ["bluetooth"],
+  "documentation": "https://github.com/rknoerle/renpho_scale",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/rknoerle/renpho_scale/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
