@@ -21,5 +21,9 @@ jobs:
   hassfest:
     runs-on: "ubuntu-latest"
     steps:
+      - name: Check out repository
+        uses: "actions/checkout@main"
       - name: Hassfest validation
         uses: "home-assistant/actions/hassfest@master"
+        with:
+          integration_path: "custom_components"
