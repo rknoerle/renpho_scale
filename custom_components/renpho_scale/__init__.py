@@ -71,6 +71,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     debug = entry.options.get("debug_logging", entry.data.get("debug_logging", False))
+    _LOGGER.info(
+        "[renpho_scale] Listening for advertisements from %s (debug=%s)",
+        runtime.address,
+        debug,
+    )
 
     @callback
     def _handle_discovery(service_info, _change, _connectable):
@@ -78,6 +83,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         address = service_info.address
         if address.upper() != runtime.address.upper():
             return
+
+        if debug:
+            _LOGGER.info(
+                "[renpho_scale] Advertisement from %s: service_data=%s manufacturer_data=%s rssi=%s",
+                name,
+                {uuid: list(data) for uuid, data in service_info.service_data.items()},
+                {cid: list(data) for cid, data in service_info.manufacturer_data.items()},
+                service_info.advertisement.rssi if service_info.advertisement else None,
+            )
 
         # service data first (CSB broadcast), then manufacturer data
         payload = None
@@ -94,7 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     break
 
         if payload is None:
-            if debug and service_info.manufacturer_data:
+            if debug:
                 _LOGGER.debug(
                     "[renpho_scale] %s (%s) manufacturer data: %s",
                     name, address,

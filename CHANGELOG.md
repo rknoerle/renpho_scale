@@ -6,6 +6,21 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-06
+
+### Added
+
+- Verbesserte Diagnose: Bei aktivierter Debug-Protokollierung im Protokoll
+  der Integration wird jetzt jedes BLE-Advertisement der Waage mit vollem
+  Inhalt (Service Data, Manufacturer Data, RSSI) auf INFO-Ebene geloggt -
+  auch ohne zusätzlichen `logger:`-Eintrag in der configuration.yaml.
+  Damit lässt sich klären, in welchem Format die Waage ihre Daten sendet.
+
+### Note
+
+- Version, Versionshinweise und Icon in HACS/Marketplace erscheinen erst,
+  wenn ein GitHub-Release (Tag `v0.1.6`) veröffentlicht wurde.
+
 ## [0.1.5] - 2026-12-06
 
 ### Fixed
