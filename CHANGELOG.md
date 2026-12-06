@@ -6,6 +6,18 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-06
+
+### Added
+
+- Guest-profile sessions: scales that compute body composition on-device
+  but never release a final measurement frame without a user profile
+  (observed on the R-A031, model id 0x0033) now receive a guest profile.
+  The integration passes an async profile resolver to the library
+  (matching the settled weight against the configured users' weight
+  ranges) and forces the library's extended-flavor handling, so the
+  scale releases the final frame with weight and impedance.
+
 ## [0.3.2] - 2026-12-06
 
 ### Added

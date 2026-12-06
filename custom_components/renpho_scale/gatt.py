@@ -28,9 +28,22 @@ impedance, so at least the weight sensor updates.
 from __future__ import annotations
 
 import asyncio
+import datetime
 import logging
 
 from homeassistant.components.bluetooth import async_get_scanner
+
+from .const import (
+    CONF_USER_AGE,
+    CONF_USER_ATHLETE,
+    CONF_USER_HEIGHT,
+    CONF_USER_MAX_WEIGHT,
+    CONF_USER_MIN_WEIGHT,
+    CONF_USER_NAME,
+    CONF_USER_SEX,
+    CONF_USERS,
+    SEX_FEMALE,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +57,61 @@ COOLDOWN_SECONDS = 60
 MAX_CONNECT_ATTEMPTS = 6
 # Weights below this are considered noise (hand on scale etc.).
 MIN_PLAUSIBLE_WEIGHT_KG = 10.0
+
+# Model id used to force the library's extended-flavor handling for
+# otherwise-unknown model ids (see module docstring).
+EXTENDED_FLAVOR_MODEL_ID = 0x0031
+
+
+def _build_x55aa_profile(user: dict):
+    """Build the library's X55AAProfile from an integration user."""
+    from renpho_escs20m import Sex, X55AAProfile
+
+    today = datetime.date.today()
+    age = int(user.get(CONF_USER_AGE, 30) or 30)
+    try:
+        birthday = today.replace(year=today.year - age)
+    except ValueError:  # Feb 29
+        birthday = today.replace(year=today.year - age, day=28)
+    sex = Sex.Female if user.get(CONF_USER_SEX) == SEX_FEMALE else Sex.Male
+    return X55AAProfile(
+        sex=sex,
+        birthday=birthday,
+        height_m=float(user.get(CONF_USER_HEIGHT, 170) or 170) / 100,
+        athlete=bool(user.get(CONF_USER_ATHLETE, False)),
+        algorithm=0x03,
+    )
+
+
+def _make_profile_resolver(users: list):
+    """Async resolver that matches the settled weight to a configured user.
+
+    Always returns a profile: returning None would make the library write
+    its weight-only placeholder, which asks the scale to skip the
+    bioimpedance pass entirely.
+    """
+    async def resolve(weight_kg: float):
+        for user in users:
+            try:
+                lo = float(user.get(CONF_USER_MIN_WEIGHT, 0))
+                hi = float(user.get(CONF_USER_MAX_WEIGHT, 0))
+            except (TypeError, ValueError):
+                continue
+            if lo <= weight_kg <= hi:
+                _LOGGER.info(
+                    "[renpho_scale] GATT: matched user %s for settled "
+                    "weight %s kg, writing guest profile",
+                    user.get(CONF_USER_NAME), weight_kg,
+                )
+                return _build_x55aa_profile(user)
+        _LOGGER.info(
+            "[renpho_scale] GATT: no user matched settled weight %s kg, "
+            "writing guest profile of the first configured user",
+            weight_kg,
+        )
+        return _build_x55aa_profile(users[0])
+
+    return resolve
 
 
 def _last_settled_weight(scale) -> float | None:
@@ -121,9 +189,22 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
             "[renpho_scale] GATT: starting library session for %s (scanner=%s)",
             address, "home_assistant" if scanner is not None else "library",
         )
+        users = list(entry.options.get(CONF_USERS, []))
+        profile = _make_profile_resolver(users) if users else None
+        if users:
+            _LOGGER.info(
+                "[renpho_scale] GATT: %s user(s) configured, using "
+                "user-detection mode with guest profiles",
+                len(users),
+            )
         scale = Renpho55AAScale(
             address,
             _on_measurement,
+            # Force the extended-flavor code path so the guest profile
+            # is actually written (unknown model ids default to basic,
+            # which writes no profile and then never gets a final).
+            model_id=EXTENDED_FLAVOR_MODEL_ID if users else None,
+            profile=profile,
             bleak_scanner_backend=scanner,
             max_connect_attempts=MAX_CONNECT_ATTEMPTS,
             logger=_LOGGER,
