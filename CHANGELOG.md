@@ -6,6 +6,15 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-06
+
+### Fixed
+
+- CI: added `categories: ["health_wellbeing"]` to the integration manifest
+  (required by the HACS action / Marketplace catalog) and removed the
+  non-JSON icon files from the `translations/` directory, which broke
+  hassfest. The HACS repository icon belongs at the repository root.
+
 ## [0.4.0] - 2026-12-06
 
 ### Changed
