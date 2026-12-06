@@ -6,6 +6,25 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- **Aktiver GATT-Auslesemodus**: Wenn die Waage aufwacht (Standby-Beacon
+  erkannt), baut die Integration jetzt eine BLE-Verbindung auf, abonniert
+  alle Notify-Characteristics des Chipsea-UART-Service 0xFFF0 und liest die
+  Messung aktiv mit. Notwendig, da viele Renpho-Waagen (u.a. R-A031) ihre
+  Daten nicht per BLE-Broadcast senden, sondern nur über GATT übertragen.
+- 60-Sekunden-Cooldown zwischen zwei GATT-Verbindungen.
+- Alle empfangenen GATT-Frames werden protokolliert (INFO), wenn die
+  Debug-Protokollierung aktiviert ist; erster Best-Effort-Parser für
+  OKOK/Chipsea-Messframes (0x10/0x11).
+
+### Changed
+
+- Messverarbeitung in zentrale Funktion `process_measurement` ausgelagert,
+  die von Broadcast- und GATT-Pfad gemeinsam genutzt wird.
+
 ## [0.1.7] - 2026-12-06
 
 ### Fixed

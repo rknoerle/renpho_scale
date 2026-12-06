@@ -16,6 +16,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import dispatcher_send
 
+from . import gatt, user_matching
+from .body_metrics import UserProfile, compute_metrics
 from .const import (
     ATTR_UNASSIGNED,
     CONF_USERS,
@@ -24,12 +26,13 @@ from .const import (
     SIGNAL_MEASUREMENT,
 )
 from .decoder import decode_csb, looks_like_chipsea_csb
-from .body_metrics import UserProfile, compute_metrics
-from . import user_matching
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[str] = ["sensor"]
+
+# Chipsea Technologies manufacturer id (seen in standby beacon)
+CHIPSEA_MANUFACTURER_ID = 6672
 
 
 @dataclass
@@ -40,6 +43,8 @@ class RuntimeData:
     users: list[dict] = field(default_factory=list)
     last_measurement: dict = field(default_factory=dict)  # user -> metrics dict
     unassigned: dict | None = None
+    gatt_busy: bool = False
+    last_gatt: float = 0.0
 
 
 def is_renpho_name(name: str | None) -> bool:
@@ -50,6 +55,47 @@ def is_renpho_name(name: str | None) -> bool:
         return False
     lower = name.lower()
     return any(lower.startswith(prefix) for prefix in RENPHO_NAME_PREFIXES)
+
+
+def process_measurement(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    runtime: RuntimeData,
+    weight_kg: float,
+    impedance: int | None = None,
+) -> None:
+    """Assign a finished measurement to a user and update the sensors."""
+    user_name = user_matching.match_user(weight_kg, runtime.users)
+    if user_name is None or user_name == ATTR_UNASSIGNED:
+        runtime.unassigned = {"weight_kg": weight_kg, "impedance": impedance}
+        _LOGGER.info(
+            "[renpho_scale] Unassigned measurement: %.2f kg (no matching user)",
+            weight_kg,
+        )
+    else:
+        user_matching.remember_weight(user_name, weight_kg)
+        profile_dict = next(
+            (u for u in runtime.users if u.get("name") == user_name), {}
+        )
+        profile = UserProfile(
+            name=user_name,
+            height_cm=float(profile_dict.get("height", 170)),
+            age=int(profile_dict.get("age", 30)),
+            sex=profile_dict.get("sex", "male"),
+            athlete=bool(profile_dict.get("athlete", False)),
+        )
+        metrics = compute_metrics(weight_kg, profile, impedance)
+        runtime.last_measurement[user_name] = {
+            "weight_kg": weight_kg,
+            "impedance": impedance,
+            **{k: v for k, v in vars(metrics).items()},
+        }
+        runtime.unassigned = None
+        _LOGGER.info(
+            "[renpho_scale] Measurement for %s: %.2f kg", user_name, weight_kg
+        )
+
+    dispatcher_send(hass, f"{SIGNAL_MEASUREMENT}_{entry.entry_id}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -93,7 +139,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 service_info.advertisement.rssi if service_info.advertisement else None,
             )
 
-        # service data first (CSB broadcast), then manufacturer data
+        # The scale is awake: start a GATT session to receive the actual
+        # measurement (most Renpho scales only send data via GATT, not
+        # broadcast).  Respect the cooldown and skip while busy.
+        now = asyncio.get_running_loop().time()
+        if not runtime.gatt_busy and now - runtime.last_gatt > gatt.COOLDOWN_SECONDS:
+            runtime.last_gatt = now
+            hass.async_create_task(
+                gatt.gatt_session(hass, runtime, entry, debug, process_measurement)
+            )
+
+        # also try the passive CSB broadcast (some scales do send it)
         payload = None
         for uuid, data in service_info.service_data.items():
             if uuid == CSB_SERVICE_DATA_UUID or uuid.endswith("-0000f00d-"):
@@ -108,12 +164,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     break
 
         if payload is None:
-            if debug:
-                _LOGGER.debug(
-                    "[renpho_scale] %s (%s) manufacturer data: %s",
-                    name, address,
-                    {k: list(v) for k, v in service_info.manufacturer_data.items()},
-                )
             return
 
         if debug:
@@ -135,39 +185,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not measurement.stabilized:
             return  # only accept finished measurements
 
-        user_name = user_matching.match_user(measurement.weight_kg, runtime.users)
-        if user_name is None or user_name == ATTR_UNASSIGNED:
-            runtime.unassigned = {
-                "weight_kg": measurement.weight_kg,
-                "impedance": measurement.impedance,
-            }
-            _LOGGER.info(
-                "[renpho_scale] Unassigned measurement: %.2f kg (no matching user)",
-                measurement.weight_kg,
-            )
-        else:
-            user_matching.remember_weight(user_name, measurement.weight_kg)
-            profile_dict = next(
-                (u for u in runtime.users if u.get("name") == user_name), {}
-            )
-            profile = UserProfile(
-                name=user_name,
-                height_cm=float(profile_dict.get("height", 170)),
-                age=int(profile_dict.get("age", 30)),
-                sex=profile_dict.get("sex", "male"),
-                athlete=bool(profile_dict.get("athlete", False)),
-            )
-            metrics = compute_metrics(
-                measurement.weight_kg, profile, measurement.impedance
-            )
-            runtime.last_measurement[user_name] = {
-                "weight_kg": measurement.weight_kg,
-                "impedance": measurement.impedance,
-                **{k: v for k, v in vars(metrics).items()},
-            }
-            runtime.unassigned = None
-
-        dispatcher_send(hass, f"{SIGNAL_MEASUREMENT}_{entry.entry_id}")
+        process_measurement(
+            hass, entry, runtime, measurement.weight_kg, measurement.impedance
+        )
 
     cancel = async_register_callback(
         hass,
