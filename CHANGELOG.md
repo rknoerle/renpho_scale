@@ -1,0 +1,43 @@
+# Changelog
+
+Alle nennenswerten Änderungen an dieser Integration werden hier dokumentiert.
+Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
+die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
+
+## [Unreleased]
+
+## [0.1.2] - 2026-12-06
+
+### Fixed
+
+- Setup auf Home Assistant 2026.11: `ConfigEntries.async_forward_platforms`
+  wurde aus Home Assistant Core entfernt. Die Integration verwendet jetzt die
+  aktuelle API `hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)`
+  ([HA Contributors Blog](https://contributors.home-assistant.io/blog/2026/10/23/config-entry-methods-return-none/)).
+
+## [0.1.1] - 2026-12-06
+
+### Fixed
+
+- Erster Kompatibilitätsversuch für neuere HA-Versionen über
+  `ConfigEntry.async_create_platforms` / `async_remove_platforms`
+  (in HA 2026.11 nicht vorhanden, siehe 0.1.2).
+
+## [0.1.0] - 2026-12-06
+
+### Added
+
+- Initiale Version.
+- Passive Auslesung von Renpho-/OKOK-/Chipsea-Waagen über BLE-Advertisements
+  (Service-Data UUID `0xF00D`), inkl. Herstellerdaten-Fallback.
+- Konfigurationsdialog mit Geräteauswahl (Discovery über bekannte
+  Namenspräfixe: R-A0, ES-, Elis, QN-Scale, ...).
+- Mehrbenutzer-Unterstützung für bis zu 4 Personen mit Zuordnung über
+  Gewichtsbereiche und nächstgelegenes letztes Gewicht.
+- Sensoren pro Person: Gewicht, BMI, Körperfett, Fettmasse, Magermasse,
+  Körperwasser, Muskelmasse, Knochenmasse, Protein, viszerales Fett,
+  BMR und Impedanz (Standard-BIA-Formeln: Deurenberg, Mifflin-St Jeor).
+- Sensor „Nicht zugeordnete Messung" für nicht zuordenbare Messungen.
+- Debug-Modus zur Protokollierung der roren BLE-Pakete
+  (zur Kalibrierung des Dekoders bei Firmware-Varianten).
+- HACS-Unterstützung (`hacs.json`), deutsche und englische UI-Texte.
