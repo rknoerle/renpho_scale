@@ -55,12 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     runtime = RuntimeData(address=entry.unique_id or "")
     runtime.users = entry.options.get(CONF_USERS, entry.data.get(CONF_USERS, []))
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
-    # HA >= 2025.12 removed ConfigEntries.async_forward_platforms in favour of
-    # the ConfigEntry helpers; support both old and new cores.
-    if hasattr(entry, "async_create_platforms"):
-        await entry.async_create_platforms(hass, PLATFORMS)
-    else:
-        await hass.config_entries.async_forward_platforms(entry, PLATFORMS)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     debug = entry.options.get("debug_logging", entry.data.get("debug_logging", False))
 
@@ -159,9 +154,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    if hasattr(entry, "async_remove_platforms"):
-        unload_ok = await entry.async_remove_platforms(hass, PLATFORMS)
-    else:
-        unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     hass.data[DOMAIN].pop(entry.entry_id, None)
     return unload_ok
