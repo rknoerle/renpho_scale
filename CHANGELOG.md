@@ -6,6 +6,19 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
+### Fixed
+
+- GATT sessions via `renpho-escs20m` stayed silent ("session running" but no
+  connection): the library's own BLE scanner did not reliably see the scale's
+  short advertisement bursts next to Home Assistant's scanner. The
+  integration now hands the library Home Assistant's already-running BLE
+  scanner (`async_get_scanner`), with a fallback to the library's own scanner.
+- Library logging now flows into the integration's logger, connection retries
+  raised to 6, and with debug logging enabled the library's diagnostic info
+  (session trace) is logged at the end of each session.
+
 ## [0.3.0] - 2026-12-06
 
 ### Changed

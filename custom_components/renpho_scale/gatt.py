@@ -11,6 +11,12 @@ protocol used by Renpho R-A0xx / ES-CS20M-B1/B2 family scales:
   completes.
 * Basic-flavor scales (like the R-A031, model id 0x0033) need no profile
   write; body composition is computed off-scale from the impedance.
+
+The library brings its own BLE scanner by default, which on a Home
+Assistant host does not reliably see the scale's short advertisement
+bursts next to Home Assistant's own scanner.  We therefore hand it
+Home Assistant's already-running scanner (``async_get_scanner``) so it
+sees every advertisement immediately.
 """
 
 from __future__ import annotations
@@ -18,7 +24,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from homeassistant.components.bluetooth import async_ble_device_from_address
+from homeassistant.components.bluetooth import async_get_scanner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +32,10 @@ _LOGGER = logging.getLogger(__name__)
 LISTEN_SECONDS = 120
 # Cooldown between two GATT session attempts.
 COOLDOWN_SECONDS = 60
+# Connection retries per advertisement (the scale only advertises
+# connectable for a few seconds after waking; the first attempt
+# regularly fails while the BLE stack settles).
+MAX_CONNECT_ATTEMPTS = 6
 
 
 async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None:
@@ -56,17 +66,41 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
             )
             return
 
-        _LOGGER.info("[renpho_scale] GATT: starting library session for %s", address)
-        scale = Renpho55AAScale(address, _on_measurement)
+        # Reuse Home Assistant's running BLE scanner instead of the
+        # library's own one: it already sees the scale's advertisements.
+        try:
+            scanner = async_get_scanner(hass)
+        except Exception:  # noqa: BLE001 - fall back to the built-in scanner
+            _LOGGER.warning(
+                "[renpho_scale] Could not get Home Assistant BLE scanner, "
+                "falling back to the library's own scanner"
+            )
+            scanner = None
+
+        _LOGGER.info(
+            "[renpho_scale] GATT: starting library session for %s (scanner=%s)",
+            address, "home_assistant" if scanner is not None else "library",
+        )
+        scale = Renpho55AAScale(
+            address,
+            _on_measurement,
+            bleak_scanner_backend=scanner,
+            max_connect_attempts=MAX_CONNECT_ATTEMPTS,
+            logger=_LOGGER,
+        )
         try:
             await scale.async_start()
             _LOGGER.info("[renpho_scale] GATT: session running for %s", address)
             await asyncio.sleep(LISTEN_SECONDS)
         finally:
             await scale.async_stop()
+            if debug:
+                _LOGGER.info(
+                    "[renpho_scale] GATT diagnostics: %s", scale.diagnostic_info
+                )
         _LOGGER.info("[renpho_scale] GATT: session ended for %s", address)
     except Exception as err:  # noqa: BLE001 - log any BT stack error
-        _LOGGER.warning("[renpho_scale] GATT session error: %s", err)
+        _LOGGER.warning("[renpho_scale] GATT session error: %s", err, exc_info=debug)
     finally:
         runtime.gatt_busy = False
         runtime.last_gatt = asyncio.get_running_loop().time()
