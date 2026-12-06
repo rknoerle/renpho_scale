@@ -1,21 +1,22 @@
 """Active GATT reader for Renpho / OKOK / Chipsea scales.
 
 Some Renpho scales (for example the R-A031) do not broadcast measurements as
-BLE advertisements - they only transfer data over a GATT connection using
-Chipsea's UART service 0xFFF0 (notifications usually on 0xFFF1 or 0xFFF4).
+BLE advertisements - they only transfer data over a GATT connection.
 
-Whenever the scale wakes up (detected via its standby beacon in the BLE
-advertisements) this module opens a short-lived connection, subscribes to
-all notify characteristics and processes the incoming frames.
+Protocol (confirmed on a Renpho R-A031):
 
-Renpho scales often only advertise as *connectable* a few seconds after
-waking up, therefore the connection is retried several times.
+* Notification characteristic: 0x2a10 (service 0x1a10)
+* Frame format:  [0x55, 0xAA, cmd, len_hi, len_lo, payload..., checksum]
+  where checksum = (sum of all previous bytes) & 0xFF
+* Observed commands:
+  - 0x11: status / report frame (payload not fully decoded yet)
+  - 0x14: realtime weight, streamed ~5x per second while someone stands
+    on the scale; weight = big endian payload[3:5] / 100 (kg)
+  - 0x15: final body-composition frame (expected after a full weigh-in)
 
-Known OKOK / Chipsea frame classes observed in the wild:
-
-* 0xCA-framed packets (newer Chipsea-BLE firmware)
-* marker 0x10: live (unsettled) weight frame
-* marker 0x11: final / stabilized measurement frame
+Finalization: the last realtime weight is accepted as the measurement once
+the realtime stream has been silent for a few seconds (user left the scale)
+or when a final 0x15 frame arrives.
 """
 
 from __future__ import annotations
@@ -28,81 +29,53 @@ from homeassistant.components.bluetooth import async_ble_device_from_address
 _LOGGER = logging.getLogger(__name__)
 
 # How long to stay connected and listen after the scale woke up.
-LISTEN_SECONDS = 60
+LISTEN_SECONDS = 90
 # Cooldown between two GATT session attempts.
 COOLDOWN_SECONDS = 60
 # Connection retries (the scale needs a moment to advertise connectable).
 CONNECT_RETRIES = 6
 CONNECT_RETRY_DELAY = 5.0
+# Silence on the realtime stream after which we accept the last value.
+REALTIME_SILENCE_SECONDS = 8.0
+
+CMD_STATUS = 0x11
+CMD_REALTIME_WEIGHT = 0x14
+CMD_FINAL_BODY = 0x15
 
 
-def _extract_weight(frame: list[int]) -> float | None:
-    """Best-effort weight extraction from an OKOK/Chipsea frame.
+def parse_55aa(frame: list[int]) -> dict | None:
+    """Parse a 0x55AA-framed OKOK/Chipsea notification frame.
 
-    Tries the known candidate positions/formats and returns the first
-    plausible human weight.  Returns None when no candidate is plausible.
+    Returns a dict with cmd, payload and checksum_ok, or None if the frame
+    does not carry the expected header.
     """
-    candidates: list[float] = []
-
-    # classic OKOK: 16-bit little endian, /100
-    for off in (7, 8, 9, 10):
-        if off + 1 < len(frame):
-            raw = frame[off] | (frame[off + 1] << 8)
-            if raw:
-                candidates.append(raw / 100.0)
-    # newer 8-electrode scales: big endian, 4 bytes at offset 1, /100
-    if len(frame) >= 5:
-        raw = (frame[1] << 24) | (frame[2] << 16) | (frame[3] << 8) | frame[4]
-        if raw:
-            candidates.append(raw / 100.0)
-    # some variants: 16-bit at offsets 1-3, /10 or /100
-    for off in (1, 2, 3):
-        if off + 1 < len(frame):
-            raw = frame[off] | (frame[off + 1] << 8)
-            if raw:
-                candidates.append(raw / 10.0)
-            raw_be = (frame[off] << 8) | frame[off + 1]
-            if raw_be:
-                candidates.append(raw_be / 100.0)
-
-    for weight in candidates:
-        if 10.0 <= weight <= 300.0:
-            return weight
-    return None
-
-
-def parse_frame(frame: list[int]) -> dict | None:
-    """Parse a single OKOK/Chipsea notification frame.
-
-    Returns a dict with weight_kg, stabilized and (best effort) impedance,
-    or None if the frame does not carry a measurement.
-    """
-    if not frame:
+    if len(frame) < 6 or frame[0] != 0x55 or frame[1] != 0xAA:
         return None
-    marker = frame[0]
+    cmd = frame[2]
+    length = (frame[3] << 8) | frame[4]
+    # payload is everything between header block and checksum
+    payload = frame[5:-1]
+    checksum = frame[-1]
+    expected = sum(frame[:-1]) & 0xFF
+    checksum_ok = checksum == expected
+    if not checksum_ok:
+        _LOGGER.debug(
+            "[renpho_scale] GATT checksum mismatch: got %s expected %s (cmd=0x%02x)",
+            checksum, expected, cmd,
+        )
+    return {"cmd": cmd, "payload": payload, "checksum_ok": checksum_ok, "length": length}
 
-    if marker == 0xCA:
-        # Chipsea-BLE framed packet: class byte follows the 0xCA marker.
-        # Layout varies; raw frame is logged by the notification handler.
+
+def extract_weight(payload: list[int]) -> float | None:
+    """Extract the weight from an OKOK realtime/final payload (kg)."""
+    if len(payload) < 5:
         return None
-
-    if marker in (0x10, 0x11):
-        weight = _extract_weight(frame)
-        if weight is None:
-            return None
-        # impedance: some firmwares carry a resistance byte mid-frame
-        impedance = None
-        for off in (7, 8, 9, 10, 11):
-            if off < len(frame) and 0 < frame[off] <= 1000 and frame[off] != 0x0A:
-                impedance = frame[off]
-                break
-        return {
-            "weight_kg": round(weight, 2),
-            "stabilized": marker == 0x11,
-            "realtime": marker == 0x10,
-            "impedance": impedance,
-        }
-
+    raw = (payload[3] << 8) | payload[4]
+    if raw == 0:
+        return None
+    weight = raw / 100.0
+    if 10.0 <= weight <= 300.0:
+        return weight
     return None
 
 
@@ -110,33 +83,70 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
     """Connect to the scale and listen for measurement frames."""
     address = runtime.address
     runtime.gatt_busy = True
+
+    state: dict = {
+        "last_realtime": None,   # (weight, monotonic_time)
+        "finalized": False,
+        "final_weight": None,
+    }
+
+    def finalize(weight: float, impedance: int | None = None) -> None:
+        if state["finalized"] or weight is None:
+            return
+        state["finalized"] = True
+        state["final_weight"] = weight
+        _LOGGER.info(
+            "[renpho_scale] GATT: final measurement %.2f kg (impedance=%s)",
+            weight, impedance,
+        )
+        process_measurement(weight, impedance)
+
+    def _on_notification(*args) -> None:
+        data = args[-1]
+        char = args[0] if args else "?"
+        frame = list(data)
+        parsed = parse_55aa(frame)
+        if parsed is None:
+            _LOGGER.info(
+                "[renpho_scale] GATT frame from %s (raw, no 0x55AA header): %s",
+                getattr(char, "uuid", char), frame,
+            )
+            return
+
+        cmd = parsed["cmd"]
+        payload = parsed["payload"]
+        _LOGGER.info(
+            "[renpho_scale] GATT frame cmd=0x%02x payload=%s checksum_ok=%s",
+            cmd, payload, parsed["checksum_ok"],
+        )
+        if not parsed["checksum_ok"]:
+            return
+
+        if cmd == CMD_REALTIME_WEIGHT:
+            weight = extract_weight(payload)
+            if weight is not None:
+                _LOGGER.info(
+                    "[renpho_scale] GATT realtime weight: %.2f kg", weight
+                )
+                state["last_realtime"] = (weight, asyncio.get_running_loop().time())
+        elif cmd == CMD_FINAL_BODY:
+            weight = extract_weight(payload)
+            if weight is not None:
+                # impedance / body fields: position still to be calibrated
+                impedance = None
+                finalize(weight, impedance)
+        elif cmd == CMD_STATUS:
+            _LOGGER.info(
+                "[renpho_scale] GATT status frame payload=%s (not decoded yet)",
+                payload,
+            )
+
     try:
         try:
-            # local import: bleak ships with Home Assistant
             from bleak import BleakClient
         except ImportError:  # pragma: no cover
             _LOGGER.error("[renpho_scale] bleak not available")
             return
-
-        def _on_notification(*args) -> None:
-            data = args[-1]
-            char = args[0] if args else "?"
-            frame = list(data)
-            _LOGGER.info(
-                "[renpho_scale] GATT frame from %s: %s",
-                getattr(char, "uuid", char),
-                frame,
-            )
-            parsed = parse_frame(frame)
-            if debug and parsed:
-                _LOGGER.info(
-                    "[renpho_scale] GATT parsed: weight=%.2f kg stabilized=%s impedance=%s",
-                    parsed["weight_kg"], parsed["stabilized"], parsed["impedance"],
-                )
-            if parsed and parsed["stabilized"]:
-                process_measurement(
-                    parsed["weight_kg"], parsed.get("impedance")
-                )
 
         for attempt in range(1, CONNECT_RETRIES + 1):
             device = async_ble_device_from_address(hass, address, True)
@@ -151,10 +161,6 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
                     _LOGGER.info("[renpho_scale] GATT: connected to %s", address)
                     notified = 0
                     for service in client.services:
-                        if debug:
-                            _LOGGER.info(
-                                "[renpho_scale] GATT service %s", service.uuid
-                            )
                         for char in service.characteristics:
                             props = char.properties
                             if "notify" in props or "indicate" in props:
@@ -170,7 +176,23 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
                             "[renpho_scale] GATT: no notify characteristics found on %s",
                             address,
                         )
-                    await asyncio.sleep(LISTEN_SECONDS)
+                    # listen and finalize when the realtime stream goes silent
+                    deadline = asyncio.get_running_loop().time() + LISTEN_SECONDS
+                    while asyncio.get_running_loop().time() < deadline:
+                        await asyncio.sleep(1.0)
+                        last = state["last_realtime"]
+                        if (
+                            not state["finalized"]
+                            and last is not None
+                            and asyncio.get_running_loop().time() - last[1]
+                            > REALTIME_SILENCE_SECONDS
+                        ):
+                            finalize(last[0])
+                            # keep listening a bit for potential final frames
+                            deadline = min(
+                                deadline,
+                                asyncio.get_running_loop().time() + 30.0,
+                            )
                     _LOGGER.info(
                         "[renpho_scale] GATT: closing connection to %s", address
                     )

@@ -6,6 +6,22 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-06
+
+### Added
+
+- **Echter 0x55AA-Frame-Parser** (an der R-A031 kalibriert): Frames nach dem
+  Schema `[0x55, 0xAA, cmd, len, payload..., checksum]` werden mit
+  Checksummen-Prüfung dekodiert.
+- Cmd 0x14 (Echtzeit-Gewicht) wird erkannt: Gewicht = Big-Endian
+  Nutzdaten Bytes 3-4 / 100 (kg), im Protokoll sichtbar.
+- **Finalisierung**: Der letzte stabilisierte Echtzeitwert wird als
+  Messung übernommen, sobald der Echtzeitstrom nach 8 Sekunden verstummt
+  (Runtersteigen) oder ein finales 0x15-Frame eintrifft; die Verbindung
+  bleibt danach noch 30 Sekunden offen für Folge-Frames.
+- Cmd 0x11 (Status) und unbekannte Frames werden mitaktiv protokolliert.
+- Hör-Fenster auf 90 Sekunden verlängert.
+
 ## [0.2.1] - 2026-12-06
 
 ### Fixed
