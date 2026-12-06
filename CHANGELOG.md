@@ -6,6 +6,17 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-06
+
+### Added
+
+- Fallback for scales that power off without sending a final measurement
+  frame (observed on the R-A031, model id 0x0033): the last settled realtime
+  weight is recovered from the library's diagnostic trace and delivered
+  without impedance, so the weight sensor still updates. A warning with
+  troubleshooting hints (zero-current/pregnancy mode in the Renpho app,
+  barefoot weighing) is logged in that case.
+
 ## [0.3.1] - 2026-12-06
 
 ### Fixed
