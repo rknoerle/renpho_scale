@@ -6,6 +6,16 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-06
+
+### Fixed
+
+- "Error in bluetooth callback: TypeError: _handle_discovery() missing 1
+  required positional argument" - der BLE-Callback akzeptiert jetzt eine
+  variable Anzahl Argumente, da neuere HA-Cores den Callback nur mit
+  zwei Argumenten aufrufen. Dieser Fehler verhinderte bislang die
+  gesamte Verarbeitung eingehender Waagen-Advertisments.
+
 ## [0.1.6] - 2026-12-06
 
 ### Added

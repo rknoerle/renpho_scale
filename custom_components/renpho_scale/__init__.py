@@ -78,7 +78,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     @callback
-    def _handle_discovery(service_info, _change, _connectable):
+    def _handle_discovery(service_info, *_args):
         name = service_info.name or service_info.local_name or ""
         address = service_info.address
         if address.upper() != runtime.address.upper():
