@@ -6,6 +6,11 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Fixed
+
+- CI: the hassfest job now checks out the repository before running
+  ("No integrations found" error).
+
 ## [0.4.2] - 2026-12-06
 
 ### Fixed
