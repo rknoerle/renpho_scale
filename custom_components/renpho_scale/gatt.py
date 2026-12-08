@@ -144,6 +144,33 @@ def _last_settled_weight(scale) -> float | None:
     return None
 
 
+def _scale_powered_off(scale) -> bool:
+    """Check the diagnostic trace for a cmd 0x11 status frame.
+
+    The scale sends a status frame when it switches off; its first payload
+    byte (power_on) is 0 then.  Used to end app-compat sessions early so
+    the settled weight is delivered right after the scale powers off
+    instead of waiting the full listen window.
+    """
+    try:
+        trace = scale.diagnostic_info.get("trace") or []
+    except Exception:  # noqa: BLE001 - diagnostics must never break a session
+        return False
+    for entry in reversed(trace):
+        if not isinstance(entry, dict) or entry.get("dir") != "rx":
+            continue
+        hexdata = entry.get("last") or entry.get("data")
+        if not hexdata:
+            continue
+        try:
+            raw = bytes.fromhex(hexdata)
+        except ValueError:
+            continue
+        if len(raw) >= 6 and raw[0:2] == b"\x55\xaa" and raw[2] == 0x11:
+            return raw[5] == 0
+    return False
+
+
 async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None:
     """Connect to the scale via renpho-escs20m and listen for measurements."""
     address = runtime.address
@@ -231,7 +258,30 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
         try:
             await scale.async_start()
             _LOGGER.info("[renpho_scale] GATT: session running for %s", address)
-            await asyncio.sleep(LISTEN_SECONDS)
+            # Poll instead of one fixed sleep: in app-compat mode the
+            # scale never sends a final frame, so we end the session as
+            # soon as the scale powers off and deliver the settled weight
+            # immediately instead of making the user wait the full
+            # listen window.
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + LISTEN_SECONDS
+            while True:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                await asyncio.sleep(min(2, remaining))
+                if (
+                    app_compat
+                    and not delivered
+                    and _last_settled_weight(scale) is not None
+                    and _scale_powered_off(scale)
+                ):
+                    _LOGGER.info(
+                        "[renpho_scale] GATT: scale powered off without a "
+                        "final frame (expected in app-compat mode), ending "
+                        "session early to deliver the settled weight"
+                    )
+                    break
         finally:
             await scale.async_stop()
             if debug:

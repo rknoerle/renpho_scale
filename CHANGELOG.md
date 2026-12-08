@@ -5,6 +5,16 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
+## [0.5.1] - 2026-12-08
+
+### Fixed
+
+- App-compat mode: the settled weight was only delivered after the full
+  120-second listen window, so Home Assistant appeared to receive nothing
+  for two minutes after weighing. The session now ends as soon as the
+  scale switches off (status frame 0x11 with power_on=0) and the weight
+  is delivered immediately.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
