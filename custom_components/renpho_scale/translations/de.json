@@ -82,6 +82,7 @@
           "user4_age": "Alter",
           "user4_sex": "Geschlecht",
           "user4_athlete": "Sportler-Modus",
+          "app_compat": "App-Kompatibilität (kein Profil auf die Waage schreiben: Messungen erscheinen wieder in der Renpho-App und auf dem Waagen-Display, aber in Home Assistant nur das Gewicht ohne Körperwerte)",
           "debug_logging": "Debug-Protokollierung (Rohdaten der BLE-Pakete)"
         }
       }

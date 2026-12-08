@@ -29,6 +29,7 @@ CONF_USER_AGE = "age"
 CONF_USER_SEX = "sex"
 CONF_USER_ATHLETE = "athlete"
 CONF_DEBUG_LOGGING = "debug_logging"
+CONF_APP_COMPAT = "app_compat"
 
 SEX_MALE = "male"
 SEX_FEMALE = "female"

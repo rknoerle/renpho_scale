@@ -34,6 +34,7 @@ import logging
 from homeassistant.components.bluetooth import async_get_scanner
 
 from .const import (
+    CONF_APP_COMPAT,
     CONF_USER_AGE,
     CONF_USER_ATHLETE,
     CONF_USER_HEIGHT,
@@ -190,20 +191,38 @@ async def gatt_session(hass, runtime, entry, debug, process_measurement) -> None
             address, "home_assistant" if scanner is not None else "library",
         )
         users = list(entry.options.get(CONF_USERS, []))
-        profile = _make_profile_resolver(users) if users else None
-        if users:
+        app_compat = bool(entry.options.get(CONF_APP_COMPAT, False))
+        if app_compat:
+            # Leave the scale completely alone: no profile is written, so
+            # the scale does its own user recognition, shows the app user
+            # on its display and syncs every measurement to the Renpho
+            # app via Wi-Fi. It then never releases a final frame to us,
+            # and the settled-weight fallback below delivers the weight.
             _LOGGER.info(
-                "[renpho_scale] GATT: %s user(s) configured, using "
-                "user-detection mode with guest profiles",
-                len(users),
+                "[renpho_scale] GATT: app-compat mode active - no profile "
+                "will be written; measurements sync to the Renpho app, "
+                "only the settled weight is delivered to Home Assistant"
             )
+            profile = None
+        else:
+            profile = _make_profile_resolver(users) if users else None
+            if users:
+                _LOGGER.info(
+                    "[renpho_scale] GATT: %s user(s) configured, using "
+                    "user-detection mode with guest profiles",
+                    len(users),
+                )
         scale = Renpho55AAScale(
             address,
             _on_measurement,
             # Force the extended-flavor code path so the guest profile
             # is actually written (unknown model ids default to basic,
             # which writes no profile and then never gets a final).
-            model_id=EXTENDED_FLAVOR_MODEL_ID if users else None,
+            model_id=(
+                None
+                if app_compat
+                else (EXTENDED_FLAVOR_MODEL_ID if users else None)
+            ),
             profile=profile,
             bleak_scanner_backend=scanner,
             max_connect_attempts=MAX_CONNECT_ATTEMPTS,

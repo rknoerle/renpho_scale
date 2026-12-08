@@ -82,7 +82,8 @@
           "user4_age": "Alter",
           "user4_sex": "Geschlecht",
           "user4_athlete": "Sportler-Modus",
-          "debug_logging": "Debug-Protokollierung (Rohdaten der BLE-Pakete)"
+          "app_compat": "App compatibility (do not write a profile to the scale: measurements appear in the Renpho app and on the scale display again, but Home Assistant only receives the weight without body composition)",
+          "debug_logging": "Debug logging (raw BLE packet data)"
         }
       }
     }

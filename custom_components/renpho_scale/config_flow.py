@@ -16,6 +16,7 @@ from homeassistant.data_entry_flow import FlowResult
 
 from . import is_renpho_name
 from .const import (
+    CONF_APP_COMPAT,
     CONF_DEBUG_LOGGING,
     CONF_USERS,
     CONF_USER_AGE,
@@ -183,6 +184,7 @@ class RenphoOptionsFlow(config_entries.OptionsFlow):
                     data={
                         CONF_USERS: users,
                         CONF_DEBUG_LOGGING: user_input.get(CONF_DEBUG_LOGGING, False),
+                        CONF_APP_COMPAT: user_input.get(CONF_APP_COMPAT, False),
                     },
                 )
 
@@ -191,5 +193,6 @@ class RenphoOptionsFlow(config_entries.OptionsFlow):
         for i in (1, 2, 3, 4):
             defaults = existing[i - 1] if i - 1 < len(existing) else {}
             fields.update(_user_fields(f"user{i}", defaults, i))
+        fields[vol.Optional(CONF_APP_COMPAT, default=self.entry.options.get(CONF_APP_COMPAT, False))] = bool
         fields[vol.Optional(CONF_DEBUG_LOGGING, default=self.entry.options.get(CONF_DEBUG_LOGGING, False))] = bool
         return self.async_show_form(step_id="init", data_schema=vol.Schema(fields), errors=errors)

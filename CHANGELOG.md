@@ -5,6 +5,20 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
+## [0.5.0] - 2026-12-08
+
+### Added
+
+- New option "App compatibility" (in the integration's options flow): when
+  enabled, no guest profile is written to the scale at all. The scale then
+  performs its own user recognition, shows the registered app user on its
+  display and syncs every measurement to the Renpho app via Wi-Fi - like
+  before the integration existed. Home Assistant then only receives the
+  settled weight (via the existing fallback), without impedance/body
+  composition, because the scale only releases its final measurement frame
+  to a client that wrote a profile. Default remains off (guest profiles,
+  full body composition in Home Assistant, no app sync).
+
 
 ### Fixed
 
