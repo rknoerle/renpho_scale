@@ -140,7 +140,6 @@ class RenphoScaleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         for i in (1, 2, 3, 4):
             fields.update(_user_fields(f"user{i}", {}, i))
         return self.async_show_form(step_id="users", data_schema=vol.Schema(fields), errors=errors)
-        return self.async_show_form(step_id="users", data_schema=schema, errors=errors)
 
     @staticmethod
     @callback

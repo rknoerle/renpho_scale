@@ -98,6 +98,18 @@ def process_measurement(
     dispatcher_send(hass, f"{SIGNAL_MEASUREMENT}_{entry.entry_id}")
 
 
+async def _async_update_options_listener(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """Reload the entry when its options change.
+
+    Users, the debug flag and the app-compat switch are read once when
+    the entry is set up, so the entry is reloaded whenever the user
+    saves the options flow.
+    """
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a Renpho scale from a config entry."""
     runtime = RuntimeData(address=entry.unique_id or "")
@@ -200,6 +212,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         BluetoothScanningMode.PASSIVE,
     )
     entry.async_on_unload(cancel)
+
+    # Options changes (users, debug logging, app compatibility) must
+    # take effect without a restart: reload the entry when the user
+    # saves the options flow.
+    entry.async_on_unload(
+        entry.add_update_listener(_async_update_options_listener)
+    )
     return True
 
 

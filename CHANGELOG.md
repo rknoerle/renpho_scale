@@ -5,6 +5,24 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
+## [0.5.2] - 2026-12-14
+
+### Fixed
+
+- Options changes were not applied until the next restart: the
+  integration now registers an update listener and reloads the config
+  entry when the options flow is saved, so edited users get their
+  sensors immediately and the debug toggle takes effect right away.
+- Removed an unreachable duplicate line in config_flow.py.
+
+### Changed
+
+- README rewritten to match the implementation (HACS review feedback):
+  documents the active GATT session, the guest profile write, the
+  app-compat option and its trade-off, the renpho-escs20m requirement
+  and real install steps; removed the outdated "passive advertisements
+  only / no requirements" claims.
+
 ## [0.5.1] - 2026-12-08
 
 ### Fixed
