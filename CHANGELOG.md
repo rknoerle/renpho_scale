@@ -5,6 +5,12 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
+
+### Removed
+
+- Removed `custom_components/renpho_scale/icon.png`, an identical
+  duplicate of `custom_components/renpho_scale/brand/icon.png`
+  (cleanup from the HACS catalog review).
 ## [0.5.2] - 2026-12-14
 
 ### Fixed
